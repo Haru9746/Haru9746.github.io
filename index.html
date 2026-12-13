@@ -3,318 +3,357 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Simulated Chat</title>
+    <title>仿微信聊天</title>
     <style>
-        /* ================= 基础与主题变量 ================= */
+        /* ================= 基础与微信主题 ================= */
         :root {
-            --bg-color: #f5f5f7;
-            --text-color: #1d1d1f;
-            --app-bg: #ffffff;
-            --bubble-me: #1d1d1f;
-            --bubble-me-text: #ffffff;
-            --bubble-other: #e5e5ea;
-            --bubble-other-text: #1d1d1f;
-            --font-family: 'SimSun', 'Songti SC', serif; /* 默认宋体 */
-            --accent: #007aff;
+            --wx-bg: #ededed;
+            --wx-header: #ededed;
+            --wx-text: #000000;
+            --wx-bubble-me: #95ec69;
+            --wx-bubble-other: #ffffff;
+            --wx-border: #dcdcdc;
+            --wx-input-bg: #ffffff;
+            --wx-gray-text: #999999;
+            --wx-theme-color: #07c160; /* 微信绿 */
+            --wx-gold: #c9b18c; /* 设置界面的金色点缀 */
         }
 
         [data-theme="dark"] {
-            --bg-color: #000000;
-            --text-color: #f5f5f7;
-            --app-bg: #1c1c1e;
-            --bubble-me: #f5f5f7;
-            --bubble-me-text: #000000;
-            --bubble-other: #2c2c2e;
-            --bubble-other-text: #f5f5f7;
+            --wx-bg: #111111;
+            --wx-header: #1e1e1e;
+            --wx-text: #ffffff;
+            --wx-bubble-me: #3eb575;
+            --wx-bubble-other: #2c2c2c;
+            --wx-border: #333333;
+            --wx-input-bg: #1e1e1e;
+            --wx-gray-text: #888888;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-        body { font-family: var(--font-family); background-color: var(--bg-color); color: var(--text-color); height: 100vh; overflow: hidden; transition: background 0.3s, color 0.3s; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--wx-bg); color: var(--wx-text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
 
-        /* ================= 手机桌面 (Home Screen) ================= */
-        #home-screen {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-            padding: 40px 20px;
-            height: 100%;
-            align-content: start;
-            transition: opacity 0.3s;
-        }
+        /* ================= 顶部导航栏 ================= */
+        .header { height: 50px; background-color: var(--wx-header); display: flex; justify-content: space-between; align-items: center; padding: 0 15px; border-bottom: 0.5px solid var(--wx-border); z-index: 10; position: relative; }
+        .header .back { font-size: 24px; cursor: pointer; color: var(--wx-text); }
+        .header .title { font-size: 17px; font-weight: 500; }
+        .header .more { font-size: 20px; cursor: pointer; letter-spacing: 2px; }
 
-        .app-icon {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-            opacity: 0;
-            transform: scale(0.8);
-        }
-        /* 开场动画 */
-        @keyframes popIn { to { opacity: 1; transform: scale(1); } }
+        /* ================= 聊天区域 ================= */
+        .chat-container { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 15px; padding-bottom: 20px;}
         
-        .app-icon:nth-child(1) { animation-delay: 0.1s; }
-        .app-icon:nth-child(2) { animation-delay: 0.2s; }
-        .app-icon:nth-child(3) { animation-delay: 0.3s; }
-        .app-icon:nth-child(4) { animation-delay: 0.4s; }
-
-        .icon-graphic {
-            width: 60px; height: 60px;
-            background-color: var(--app-bg);
-            border-radius: 16px;
-            display: flex; justify-content: center; align-items: center;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-            border: 1px solid rgba(0,0,0,0.05);
-        }
-        [data-theme="dark"] .icon-graphic { border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+        .msg-time { text-align: center; font-size: 12px; color: var(--wx-gray-text); margin: 10px 0; }
         
-        .icon-graphic svg { width: 32px; height: 32px; fill: var(--text-color); }
-        .app-name { font-size: 12px; font-weight: 500; }
+        .message { display: flex; gap: 10px; max-width: 85%; }
+        .message.me { align-self: flex-end; flex-direction: row-reverse; }
+        .message.other { align-self: flex-start; }
 
-        /* ================= 应用容器 (App View) ================= */
-        #app-view {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-color: var(--app-bg);
-            display: none;
-            flex-direction: column;
-            z-index: 100;
-            animation: slideUp 0.3s ease-out forwards;
-        }
-        @keyframes slideUp { from { transform: translateY(10%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .avatar { width: 40px; height: 40px; border-radius: 4px; background-color: #ccc; flex-shrink: 0; overflow: hidden; }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-        .app-header { padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(128,128,128,0.1); }
-        .back-btn { cursor: pointer; font-size: 16px; display: flex; align-items: center; gap: 5px; }
-        .back-btn svg { width: 20px; height: 20px; fill: var(--text-color); }
-        .app-title { font-weight: bold; font-size: 16px; }
+        .bubble-wrapper { display: flex; flex-direction: column; }
+        .message.me .bubble-wrapper { align-items: flex-end; }
 
-        /* ================= 聊天界面 (Chat) ================= */
-        #chat-container { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+        .bubble { padding: 10px 14px; border-radius: 6px; font-size: 16px; line-height: 1.4; word-wrap: break-word; position: relative; }
+        .message.me .bubble { background-color: var(--wx-bubble-me); color: #000; }
+        .message.other .bubble { background-color: var(--wx-bubble-other); color: var(--wx-text); }
         
-        .message { display: flex; flex-direction: column; max-width: 80%; }
-        .message.me { align-self: flex-end; align-items: flex-end; }
-        .message.other { align-self: flex-start; align-items: flex-start; }
+        /* 气泡小三角 */
+        .bubble::before { content: ''; position: absolute; top: 14px; width: 0; height: 0; border: 6px solid transparent; }
+        .message.me .bubble::before { right: -11px; border-left-color: var(--wx-bubble-me); }
+        .message.other .bubble::before { left: -11px; border-right-color: var(--wx-bubble-other); }
 
-        .bubble { padding: 10px 15px; border-radius: 18px; font-size: 15px; line-height: 1.5; word-wrap: break-word; }
-        .message.me .bubble { background-color: var(--bubble-me); color: var(--bubble-me-text); border-bottom-right-radius: 4px; }
-        .message.other .bubble { background-color: var(--bubble-other); color: var(--bubble-other-text); border-bottom-left-radius: 4px; }
+        /* 语音/通话特殊气泡 */
+        .bubble.call { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+        .bubble.voice { display: flex; align-items: center; gap: 8px; min-width: 80px; justify-content: space-between;}
 
-        .typing-indicator { font-size: 12px; color: gray; margin-bottom: 5px; display: none; }
+        /* 正在输入 */
+        .typing { font-size: 12px; color: var(--wx-gray-text); margin-bottom: 5px; display: none; margin-left: 50px;}
 
-        /* 输入区 */
-        .input-area { padding: 10px 15px 25px 15px; display: flex; gap: 10px; border-top: 1px solid rgba(128,128,128,0.1); align-items: flex-end; }
-        .input-area textarea {
-            flex: 1; resize: none; border: 1px solid rgba(128,128,128,0.2);
-            background: transparent; color: var(--text-color); border-radius: 18px;
-            padding: 10px 15px; font-family: var(--font-family); font-size: 15px; max-height: 100px; outline: none;
-        }
-        .btn-send { background: var(--bubble-me); color: var(--bubble-me-text); border: none; padding: 10px 20px; border-radius: 18px; font-family: var(--font-family); cursor: pointer; }
-        .btn-say { background: transparent; border: 1px solid var(--bubble-me); color: var(--text-color); padding: 10px; border-radius: 50%; width: 40px; height: 40px; display: flex; justify-content: center; align-items: center; cursor: pointer; }
-        .btn-say svg { width: 20px; height: 20px; fill: var(--text-color); }
+        /* ================= 底部输入区 ================= */
+        .input-bar { background-color: var(--wx-bg); padding: 10px 15px 25px 15px; display: flex; align-items: flex-end; gap: 10px; border-top: 0.5px solid var(--wx-border); }
+        .icon-btn { width: 32px; height: 32px; display: flex; justify-content: center; align-items: center; font-size: 24px; color: #333; flex-shrink: 0; cursor: pointer; }
+        [data-theme="dark"] .icon-btn { color: #ccc; }
+        
+        .input-box { flex: 1; background-color: var(--wx-input-bg); border-radius: 4px; display: flex; align-items: center; padding: 8px 10px; min-height: 40px; }
+        .input-box textarea { width: 100%; border: none; outline: none; resize: none; background: transparent; color: var(--wx-text); font-size: 16px; max-height: 100px; font-family: inherit; }
+        
+        /* 触发说话按钮 */
+        .say-btn { background-color: var(--wx-theme-color); color: white; border: none; border-radius: 4px; padding: 8px 12px; font-size: 14px; cursor: pointer; flex-shrink: 0; margin-left: 5px;}
 
-        /* 设置界面 */
-        .settings-content { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
-        .setting-item { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
-        .setting-item input[type="number"] { width: 60px; padding: 5px; border-radius: 5px; border: 1px solid rgba(128,128,128,0.3); background: transparent; color: var(--text-color); }
-        .btn-action { padding: 12px; background: var(--bubble-other); color: var(--text-color); border: none; border-radius: 8px; font-family: var(--font-family); cursor: pointer; text-align: center; }
+        /* ================= 设置面板 (仿图1/2/3) ================= */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: flex-end; z-index: 100; backdrop-filter: blur(2px); }
+        .modal-content { background: #ffffff; width: 100%; height: 85%; border-radius: 20px 20px 0 0; display: flex; flex-direction: column; animation: slideUp 0.3s; overflow: hidden; color: #333;}
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .modal-header { padding: 15px 20px; display: flex; align-items: center; border-bottom: 1px solid #f0f0f0; }
+        .modal-title { font-size: 18px; font-weight: bold; margin-left: 10px; }
+        
+        .tabs { display: flex; padding: 10px 20px; gap: 20px; border-bottom: 1px solid #f0f0f0; overflow-x: auto; white-space: nowrap;}
+        .tab { font-size: 15px; color: #666; padding-bottom: 5px; cursor: pointer; }
+        .tab.active { color: var(--wx-gold); font-weight: bold; border-bottom: 2px solid var(--wx-gold); }
+
+        .modal-body { flex: 1; overflow-y: auto; padding: 20px; background: #fafafa; }
+
+        /* 设置项卡片 */
+        .setting-group { background: #fff; border-radius: 12px; padding: 0 15px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+        .setting-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid #f5f5f5; }
+        .setting-item:last-child { border-bottom: none; }
+        .setting-label { font-size: 16px; display: flex; align-items: center; gap: 10px; }
+        
+        /* 开关 */
+        .toggle { width: 44px; height: 24px; background: #e5e5e5; border-radius: 12px; position: relative; cursor: pointer; transition: 0.3s; }
+        .toggle.on { background: var(--wx-gold); }
+        .toggle::after { content: ''; position: absolute; width: 20px; height: 20px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: 0.3s; }
+        .toggle.on::after { left: 22px; }
+
+        /* 滑块 */
+        .slider-container { padding: 10px 0; display: flex; align-items: center; gap: 15px; }
+        .slider-container input[type="range"] { flex: 1; accent-color: var(--wx-gold); }
+
+        /* 时间戳样式网格 */
+        .time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 15px; }
+        .time-card { border: 1px solid #eee; border-radius: 8px; padding: 15px; text-align: center; font-size: 14px; cursor: pointer; color: #666; }
+        .time-card.active { border-color: var(--wx-gold); background: #fffcf7; color: var(--wx-gold); }
+
+        .modal-footer { padding: 15px 20px; display: flex; justify-content: space-between; border-top: 1px solid #f0f0f0; background: #fff; }
+        .modal-btn { padding: 10px 25px; border-radius: 8px; background: #f5f5f5; border: none; font-size: 16px; cursor: pointer; }
+
     </style>
 </head>
-<body data-theme="light">
+<body>
 
-    <!-- 主屏幕 -->
-    <div id="home-screen">
-        <div class="app-icon" onclick="openApp('chat')">
-            <div class="icon-graphic">
-                <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
-            </div>
-            <span class="app-name">对话</span>
-        </div>
-        <div class="app-icon" onclick="openApp('cards')">
-            <div class="icon-graphic">
-                <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
-            </div>
-            <span class="app-name">字卡库</span>
-        </div>
-        <div class="app-icon" onclick="openApp('settings')">
-            <div class="icon-graphic">
-                <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-            </div>
-            <span class="app-name">设置</span>
-        </div>
+    <!-- 顶部 -->
+    <div class="header">
+        <div class="back" onclick="alert('返回主屏幕功能暂未开放，请刷新页面')">‹</div>
+        <div class="title">妈</div>
+        <div class="more" onclick="openSettings()">···</div>
     </div>
 
-    <!-- 应用视图容器 -->
-    <div id="app-view">
-        <div class="app-header">
-            <div class="back-btn" onclick="closeApp()">
-                <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
-                返回
-            </div>
-            <div class="app-title" id="view-title">标题</div>
-            <div style="width: 40px;"></div>
-        </div>
-
-        <!-- 聊天页面 -->
-        <div id="view-chat" style="display:none; flex:1; flex-direction:column;">
-            <div id="chat-container">
-                <!-- 聊天气泡会渲染在这里 -->
-            </div>
-            <div class="input-area">
-                <button class="btn-say" onclick="triggerReply()" title="点击触发对方回复">
-                    <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
-                </button>
-                <textarea id="chat-input" rows="1" placeholder="输入消息..."></textarea>
-                <button class="btn-send" onclick="sendMessage()">发送</button>
+    <!-- 聊天区域 -->
+    <div class="chat-container" id="chat-container">
+        <div class="msg-time">12月1日 21:04</div>
+        <!-- 历史消息示例 -->
+        <div class="message other">
+            <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="avatar"></div>
+            <div class="bubble-wrapper">
+                <div class="bubble call">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+                    通话时长 10:41
+                </div>
             </div>
         </div>
+        
+        <div class="msg-time">12月5日 17:59</div>
+        <div class="message other">
+            <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="avatar"></div>
+            <div class="bubble-wrapper">
+                <div class="bubble call">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+                    对方已取消
+                </div>
+            </div>
+        </div>
 
-        <!-- 设置页面 -->
-        <div id="view-settings" class="settings-content" style="display:none;">
-            <div class="setting-item">
-                <span>模拟延迟回复 (秒)</span>
-                <input type="number" id="set-delay" value="3" min="1" max="60">
+        <div class="msg-time">12月5日 18:23</div>
+        <div class="message me">
+            <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Annie" alt="avatar"></div>
+            <div class="bubble-wrapper">
+                <div class="bubble">怎么啦妈妈</div>
             </div>
-            <div class="setting-item">
-                <span>深色模式</span>
-                <input type="checkbox" id="set-dark" onchange="toggleTheme()">
+        </div>
+        <div class="message me">
+            <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Annie" alt="avatar"></div>
+            <div class="bubble-wrapper">
+                <div class="bubble">我刚睡醒</div>
             </div>
-            <button class="btn-action" onclick="exportData()">导出数据 (JSON)</button>
-            <button class="btn-action" onclick="document.getElementById('import-file').click()">导入数据</button>
-            <input type="file" id="import-file" style="display:none" accept=".json" onchange="importData(event)">
-            <button class="btn-action" style="color: red;" onclick="clearAll()">清空所有数据</button>
+        </div>
+
+        <div class="message other">
+            <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="avatar"></div>
+            <div class="bubble-wrapper">
+                <div class="bubble voice">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                    10"
+                </div>
+            </div>
+        </div>
+
+        <div class="message other">
+            <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="avatar"></div>
+            <div class="bubble-wrapper">
+                <div class="bubble voice">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                    3"
+                </div>
+            </div>
+        </div>
+
+        <div class="message me">
+            <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Annie" alt="avatar"></div>
+            <div class="bubble-wrapper">
+                <div class="bubble">好</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="typing" id="typing">对方正在输入...</div>
+
+    <!-- 底部输入框 -->
+    <div class="input-bar">
+        <div class="icon-btn">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z"></path><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"></path><path d="M12 18.5a6.5 6.5 0 0 0 6-4.3M6 14.2a6.5 6.5 0 0 1 6 4.3"></path><circle cx="12" cy="12" r="10"></circle></svg>
+        </div>
+        <div class="input-box">
+            <textarea rows="1" placeholder="可按住 转文字" id="chat-input"></textarea>
+        </div>
+        <div class="icon-btn">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+        </div>
+        <div class="icon-btn">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </div>
+        <button class="say-btn" onclick="triggerReply()">说话</button>
+    </div>
+
+    <!-- 设置面板 -->
+    <div class="modal-overlay" id="settings-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div style="width: 40px; height: 40px; background: #fdf8f0; border-radius: 10px; display: flex; justify-content: center; align-items: center; color: var(--wx-gold);">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </div>
+                <div class="modal-title">聊天设置</div>
+            </div>
+            
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab(this, 'tab-func')">功能</div>
+                <div class="tab" onclick="switchTab(this, 'tab-pace')">节奏</div>
+                <div class="tab" onclick="switchTab(this, 'tab-sound')">音效</div>
+                <div class="tab" onclick="switchTab(this, 'tab-display')">显示</div>
+            </div>
+
+            <div class="modal-body">
+                <!-- 功能 Tab -->
+                <div id="tab-func" class="tab-content">
+                    <div class="setting-group">
+                        <div class="setting-item">
+                            <div class="setting-label">引用回复</div>
+                            <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-label">已读回执</div>
+                            <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-label">已读不回</div>
+                            <div class="toggle" onclick="this.classList.toggle('on')"></div>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-label">正在输入</div>
+                            <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+                        </div>
+                    </div>
+                    
+                    <div style="font-size: 13px; color: #999; margin: 20px 0 10px 10px;">时间戳</div>
+                    <div class="time-grid">
+                        <div class="time-card active">14:05</div>
+                        <div class="time-card">14:05:30</div>
+                        <div class="time-card">2:05 PM</div>
+                        <div class="time-card">2:05:30 PM</div>
+                    </div>
+                </div>
+
+                <!-- 节奏 Tab -->
+                <div id="tab-pace" class="tab-content" style="display:none;">
+                    <div style="font-size: 13px; color: #999; margin: 0 0 10px 10px;">回复速度</div>
+                    <div class="setting-group">
+                        <div class="setting-item" style="display: block;">
+                            <div style="display:flex; justify-content:space-between; margin-bottom: 10px;">
+                                <span class="setting-label">最短等待</span>
+                                <span style="color:var(--wx-gold)" id="min-val">1s</span>
+                            </div>
+                            <div class="slider-container">
+                                <input type="range" min="1" max="10" value="1" oninput="document.getElementById('min-val').innerText=this.value+'s'">
+                            </div>
+                        </div>
+                        <div class="setting-item" style="display: block;">
+                            <div style="display:flex; justify-content:space-between; margin-bottom: 10px;">
+                                <span class="setting-label">最长等待</span>
+                                <span style="color:var(--wx-gold)" id="max-val">2.0分钟</span>
+                            </div>
+                            <div class="slider-container">
+                                <input type="range" min="1" max="60" value="30" oninput="document.getElementById('max-val').innerText=(this.value/15).toFixed(1)+'分钟'">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="font-size: 13px; color: #999; margin: 20px 0 10px 10px;">主动发送</div>
+                    <div class="setting-group">
+                        <div class="setting-item">
+                            <div class="setting-label">主动发消息给我</div>
+                            <div class="toggle" onclick="this.classList.toggle('on')"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 音效 Tab -->
+                <div id="tab-sound" class="tab-content" style="display:none;">
+                    <div style="font-size: 13px; color: #999; margin: 0 0 10px 10px;">消息音效</div>
+                    <div class="setting-group">
+                        <div class="setting-item">
+                            <div class="setting-label">开启音效</div>
+                            <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+                        </div>
+                        <div class="setting-item" style="display: block;">
+                            <div style="display:flex; justify-content:space-between; margin-bottom: 10px;">
+                                <span class="setting-label">音量</span>
+                                <span style="color:var(--wx-gold)" id="vol-val">15%</span>
+                            </div>
+                            <div class="slider-container">
+                                <input type="range" min="0" max="100" value="15" oninput="document.getElementById('vol-val').innerText=this.value+'%'">
+                            </div>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-label">我发出的消息音效</div>
+                            <select style="border:none; outline:none; background:#f5f5f5; padding:5px; border-radius:4px;">
+                                <option>内置：低沉</option>
+                                <option>内置：清脆</option>
+                            </select>
+                        </div>
+                        <div class="setting-item">
+                            <div class="setting-label">对方发来的消息音效</div>
+                            <select style="border:none; outline:none; background:#f5f5f5; padding:5px; border-radius:4px;">
+                                <option>内置：低沉</option>
+                                <option>内置：清脆</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="tab-display" class="tab-content" style="display:none;">
+                    <div class="setting-group">
+                        <div class="setting-item">
+                            <div class="setting-label">深色模式</div>
+                            <div class="toggle" id="theme-toggle" onclick="toggleTheme()"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button class="modal-btn" onclick="closeSettings()">← 返回</button>
+                <button class="modal-btn" onclick="closeSettings()">关闭</button>
+            </div>
         </div>
     </div>
 
     <script>
-        // ================= 数据结构与本地存储 =================
-        const DEFAULT_DATA = {
-            messages: [],
-            cards: ["你好呀！", "今天过得怎么样？", "收到你的消息啦。"],
-            settings: { delay: 3, theme: 'light' }
-        };
-
-        let appData = JSON.parse(localStorage.getItem('sim_chat_data')) || DEFAULT_DATA;
-
-        function saveData() {
-            localStorage.setItem('sim_chat_data', JSON.stringify(appData));
-        }
-
-        // ================= 页面路由 =================
-        const homeScreen = document.getElementById('home-screen');
-        const appView = document.getElementById('app-view');
-        const views = {
-            chat: document.getElementById('view-chat'),
-            cards: document.getElementById('view-cards'), // 未实现UI，作为占位
-            settings: document.getElementById('view-settings')
-        };
-        const viewTitle = document.getElementById('view-title');
-
-        function openApp(appName) {
-            homeScreen.style.display = 'none';
-            appView.style.display = 'flex';
-            Object.values(views).forEach(v => { if(v) v.style.display = 'none'; });
-            
-            if (views[appName]) views[appName].style.display = 'flex';
-            
-            if (appName === 'chat') {
-                viewTitle.innerText = "对话";
-                renderMessages();
-                scrollToBottom();
-            } else if (appName === 'settings') {
-                viewTitle.innerText = "设置";
-                document.getElementById('set-delay').value = appData.settings.delay;
-                document.getElementById('set-dark').checked = appData.settings.theme === 'dark';
-            } else {
-                viewTitle.innerText = "功能开发中";
-            }
-        }
-
-        function closeApp() {
-            appView.style.display = 'none';
-            homeScreen.style.display = 'grid';
-            // 重置动画让桌面图标再次弹入
-            document.querySelectorAll('.app-icon').forEach(el => {
-                el.style.animation = 'none';
-                el.offsetHeight; /* 触发重绘 */
-                el.style.animation = null;
-            });
-        }
-
-        // ================= 聊天逻辑 =================
-        const chatContainer = document.getElementById('chat-container');
+        // ================= 基础交互 =================
         const chatInput = document.getElementById('chat-input');
-
-        function renderMessages() {
-            chatContainer.innerHTML = '';
-            appData.messages.forEach(msg => {
-                const msgDiv = document.createElement('div');
-                msgDiv.className = `message ${msg.role}`;
-                
-                // 如果点击消息，如果是自己的，可以快捷加入字卡 (可选功能)
-                if (msg.role === 'me') {
-                    msgDiv.onclick = () => {
-                        if(confirm('将此消息加入字卡库吗？')) {
-                            appData.cards.push(msg.text);
-                            saveData();
-                            alert('已加入！');
-                        }
-                    };
-                }
-
-                const bubble = document.createElement('div');
-                bubble.className = 'bubble';
-                bubble.innerText = msg.text;
-                msgDiv.appendChild(bubble);
-                chatContainer.appendChild(msgDiv);
-            });
-        }
-
-        function scrollToBottom() {
-            chatContainer.scrollTop = chatContainer.scrollHeight;
-        }
-
-        function addMessage(role, text) {
-            appData.messages.push({ role, text, timestamp: Date.now() });
-            saveData();
-            renderMessages();
-            scrollToBottom();
-        }
-
-        function sendMessage() {
-            const text = chatInput.value.trim();
-            if (!text) return;
-            addMessage('me', text);
-            chatInput.value = '';
-            chatInput.style.height = 'auto'; // 重置高度
-        }
-
-        // 触发对方回复 (点击说话按钮)
-        function triggerReply() {
-            const delay = appData.settings.delay * 1000;
-            
-            // 显示正在输入指示器
-            const indicator = document.createElement('div');
-            indicator.className = 'typing-indicator';
-            indicator.innerText = '对方正在输入...';
-            indicator.style.display = 'block';
-            chatContainer.appendChild(indicator);
-            scrollToBottom();
-
-            // 模拟网络延迟+输入延迟
-            const randomDelay = Math.floor(Math.random() * (delay - 1000 + 1)) + 1000;
-
-            setTimeout(() => {
-                // 移除指示器
-                if(indicator.parentNode) indicator.parentNode.removeChild(indicator);
-                
-                // 从字卡随机抽取
-                if (appData.cards.length === 0) return;
-                const randomCard = appData.cards[Math.floor(Math.random() * appData.cards.length)];
-                
-                addMessage('other', randomCard);
-            }, randomDelay);
-        }
+        const chatContainer = document.getElementById('chat-container');
+        const typing = document.getElementById('typing');
 
         // 输入框自适应高度
         chatInput.addEventListener('input', function() {
@@ -322,59 +361,88 @@
             this.style.height = (this.scrollHeight) + 'px';
         });
 
-        // ================= 设置与系统功能 =================
-        document.getElementById('set-delay').addEventListener('change', (e) => {
-            appData.settings.delay = parseInt(e.target.value) || 3;
-            saveData();
+        // 滚动到底部
+        function scrollToBottom() {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        scrollToBottom();
+
+        // 模拟发送消息
+        function sendMsg() {
+            const text = chatInput.value.trim();
+            if(!text) return;
+            
+            const msgHTML = `
+                <div class="message me">
+                    <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Annie" alt="avatar"></div>
+                    <div class="bubble-wrapper">
+                        <div class="bubble">${text}</div>
+                    </div>
+                </div>
+            `;
+            chatContainer.insertAdjacentHTML('beforeend', msgHTML);
+            chatInput.value = '';
+            chatInput.style.height = 'auto';
+            scrollToBottom();
+        }
+
+        // 绑定回车发送
+        chatInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMsg();
+            }
         });
 
+        // 模拟对方回复
+        function triggerReply() {
+            typing.style.display = 'block';
+            scrollToBottom();
+            
+            // 模拟延迟 1.5s
+            setTimeout(() => {
+                typing.style.display = 'none';
+                const replyText = "收到你的消息啦，我现在有点忙，等会回你哦。";
+                const msgHTML = `
+                    <div class="message other">
+                        <div class="avatar"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="avatar"></div>
+                        <div class="bubble-wrapper">
+                            <div class="bubble">${replyText}</div>
+                        </div>
+                    </div>
+                `;
+                chatContainer.insertAdjacentHTML('beforeend', msgHTML);
+                scrollToBottom();
+            }, 1500);
+        }
+
+        // ================= 设置面板交互 =================
+        function openSettings() {
+            document.getElementById('settings-modal').style.display = 'flex';
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-modal').style.display = 'none';
+        }
+
+        function switchTab(element, tabId) {
+            // 切换选中样式
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            element.classList.add('active');
+            
+            // 切换内容显示
+            document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+            document.getElementById(tabId).style.display = 'block';
+        }
+
         function toggleTheme() {
-            const isDark = document.getElementById('set-dark').checked;
-            appData.settings.theme = isDark ? 'dark' : 'light';
-            document.body.setAttribute('data-theme', appData.settings.theme);
-            saveData();
-        }
-
-        // 初始化主题
-        document.body.setAttribute('data-theme', appData.settings.theme || 'light');
-
-        // 导入导出
-        function exportData() {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData));
-            const downloadAnchorNode = document.createElement('a');
-            downloadAnchorNode.setAttribute("href", dataStr);
-            downloadAnchorNode.setAttribute("download", "sim_chat_backup.json");
-            document.body.appendChild(downloadAnchorNode);
-            downloadAnchorNode.click();
-            downloadAnchorNode.remove();
-        }
-
-        function importData(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const importedData = JSON.parse(e.target.result);
-                    if (importedData.messages && importedData.cards) {
-                        appData = importedData;
-                        saveData();
-                        alert('导入成功！');
-                        location.reload(); // 简单粗暴刷新页面应用新数据
-                    } else {
-                        alert('数据格式不正确');
-                    }
-                } catch (err) {
-                    alert('解析失败，请检查文件');
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        function clearAll() {
-            if(confirm('确定要清空所有记录并恢复出厂设置吗？')) {
-                localStorage.removeItem('sim_chat_data');
-                location.reload();
+            const body = document.body;
+            if(body.getAttribute('data-theme') === 'dark') {
+                body.removeAttribute('data-theme');
+                document.getElementById('theme-toggle').classList.remove('on');
+            } else {
+                body.setAttribute('data-theme', 'dark');
+                document.getElementById('theme-toggle').classList.add('on');
             }
         }
     </script>
